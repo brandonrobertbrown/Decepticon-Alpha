@@ -21,6 +21,7 @@ pub mod references;
 pub mod reporting;
 pub mod research;
 pub mod role_models;
+pub mod role_registry;
 pub mod roles;
 pub mod run_controls;
 pub mod sandbox;

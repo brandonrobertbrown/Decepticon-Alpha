@@ -38,3 +38,5 @@ rustix = { version = "1.1.6", features = ["fs"] }
 
 [dev-dependencies]
 tempfile = "3"
+data-encoding = "2"
+sha2 = "0.10"
