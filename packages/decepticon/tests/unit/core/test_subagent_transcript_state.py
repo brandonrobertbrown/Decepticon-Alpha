@@ -195,6 +195,50 @@ class TestReduceConcatTranscript:
         assert reduce_concat_transcript(existing, None) is existing
         assert reduce_concat_transcript(None, [{"type": "x"}]) == [{"type": "x"}]
 
+    def test_parallel_superstep_merge_is_chronological_not_branch_grouped(self) -> None:
+        """#1213: when the orchestrator fans out parallel task() calls in one
+        superstep, LangGraph folds each branch's whole transcript slice through
+        this reducer in turn. Blind concat then groups events branch-by-branch
+        (A0 A1 A2 B0 B1 B2), diverging from the live SSE stream that emitted them
+        interleaved by wall clock (A0 B0 A1 B1 A2 B2). The reducer must merge on
+        each event's ``created_at`` so the persisted order matches the stream."""
+
+        def ev(agent: str, seq: int, t: int) -> dict:
+            return {
+                "type": "subagent_message",
+                "agent": agent,
+                "seq": seq,
+                "created_at": f"2026-12-07T00:00:{t:02d}+00:00",
+            }
+
+        # Branch A emits at t=1,3,5; branch B at t=2,4,6 — a true interleave.
+        branch_a = [ev("A", 0, 1), ev("A", 1, 3), ev("A", 2, 5)]
+        branch_b = [ev("B", 0, 2), ev("B", 1, 4), ev("B", 2, 6)]
+
+        # LangGraph folds parallel branch updates one after another against the
+        # pre-superstep channel value.
+        merged = reduce_concat_transcript(reduce_concat_transcript([], branch_a), branch_b)
+
+        order = [(e["agent"], e["seq"]) for e in merged]
+        assert order == [("A", 0), ("B", 0), ("A", 1), ("B", 1), ("A", 2), ("B", 2)]
+        # Fold order must not matter: B-first yields the same chronological view.
+        merged_bfirst = reduce_concat_transcript(reduce_concat_transcript([], branch_b), branch_a)
+        assert [(e["agent"], e["seq"]) for e in merged_bfirst] == order
+        # Append-only: every input event survives exactly once (no dedup/loss).
+        assert len(merged) == len(branch_a) + len(branch_b)
+
+    def test_within_branch_monotonic_order_and_timestamp_ties_preserved(self) -> None:
+        """A single branch is already monotonic; the stable merge must not
+        reorder it, and events sharing a timestamp keep their arrival order."""
+        same_t = "2026-12-07T00:00:09+00:00"
+        update = [
+            {"type": "subagent_start", "created_at": same_t, "seq": 0},
+            {"type": "subagent_tool_call", "created_at": same_t, "seq": 1},
+            {"type": "subagent_tool_result", "created_at": same_t, "seq": 2},
+        ]
+        merged = reduce_concat_transcript([], update)
+        assert [e["seq"] for e in merged] == [0, 1, 2]
+
 
 class TestSchemaExtendsAgentState:
     def test_schema_declares_transcript_channel_and_keeps_base_channels(self) -> None:
