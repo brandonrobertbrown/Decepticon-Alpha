@@ -63,6 +63,8 @@ GitHub Actions is billing-limited, so checks were run locally.
   including two new regression cases (parallel-superstep chronological merge
   with fold-order independence and no event loss; within-branch monotonic and
   equal-timestamp order preserved). `test_subagent_streaming.py` — pass.
+- With `state_reducers.py` reverted to `main`, the new parallel-superstep
+  regression test fails (1 failed, 7 passed); with the fix it passes.
 - Full CI mirror `make ci-test` (`uv run --extra mcp pytest -n auto -q -m "not
   slow"`): **6321 passed, 8 skipped, 2 failed**. The 2 failures
   (`sandbox_web/test_cookie_bridge.py::test_browser_redirect_keeps_final_host_cookie_in_original_session`

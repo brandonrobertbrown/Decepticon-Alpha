@@ -211,7 +211,7 @@ class TestReduceConcatTranscript:
                 "created_at": f"2026-12-07T00:00:{t:02d}+00:00",
             }
 
-        # Branch A emits at t=1,3,5; branch B at t=2,4,6 — a true interleave.
+        # Branch A emits at t=1,3,5 and branch B at t=2,4,6: a true interleave.
         branch_a = [ev("A", 0, 1), ev("A", 1, 3), ev("A", 2, 5)]
         branch_b = [ev("B", 0, 2), ev("B", 1, 4), ev("B", 2, 6)]
 
