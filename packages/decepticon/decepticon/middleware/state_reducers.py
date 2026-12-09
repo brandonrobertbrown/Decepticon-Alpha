@@ -42,9 +42,17 @@ def reduce_converging_value(current: _T | None, update: _T | None) -> _T | None:
 
 
 def reduce_concat_transcript(current, update):
-    """Order-stable concat for an accumulating list channel written by one or
-    more concurrent graph branches (parallel task() dispatch). Append-only;
-    idempotent on None. Each entry is an opaque event dict."""
+    """Append-only merge for the sub-agent transcript channel, ordered by emit time.
+
+    Parallel ``task()`` branches in one superstep are folded through this
+    reducer one whole slice at a time. Plain concatenation therefore stored
+    ``A0 A1 A2 B0 B1 B2`` while the live stream had sent ``A0 B0 A1 B1 A2 B2``
+    (#1213). Each event's ``created_at`` is an ISO-8601 UTC string, so a stable
+    sort on it restores the stream order. Events with equal or missing
+    timestamps keep their arrival order; missing ones go last. Idempotent on
+    None or empty updates.
+    """
     if not update:
         return current or []
-    return (current or []) + list(update)
+    merged = (current or []) + list(update)
+    return sorted(merged, key=lambda e: (e.get("created_at") is None, e.get("created_at") or ""))
